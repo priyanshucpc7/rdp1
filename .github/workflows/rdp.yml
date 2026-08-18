@@ -1,0 +1,32 @@
+name: macOS VNC
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 9999
+    steps:
+    - name: Enable VNC (Screen Sharing)
+      run: |
+        sudo sysadminctl -addUser runneradmin -fullName "Runner Admin" -password ThePassword123! -admin
+        sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -activate -configure -access -on -clientopts -setvnclegacy -vnclegacy yes -clientopts -setvncpw -vncpw ThePassword123! -restart -agent -privs -all
+        sleep 5
+        sudo killall loginwindow || true
+    - name: Start Pinggy tunnel
+      run: |
+        ssh -T -p 443 -R0:localhost:5900 -o StrictHostKeyChecking=no -o ServerAliveInterval=30 tcp@a.pinggy.io > pinggy.log 2>&1 &
+        sleep 10
+        URL=$(grep -o "tcp://.*" pinggy.log | head -n 1)
+        if [ ! -z "$URL" ]; then
+            echo "==========================================================="
+            echo "VNC is Ready!"
+            echo "Connect using this address: ${URL#tcp://}"
+            echo "Password: ThePassword123!"
+            echo "Note: Pinggy free tier is limited to 60 minutes."
+            echo "==========================================================="
+            sleep 21600
+        else
+            echo "Error: Pinggy failed to start. See logs below."
+            echo "--- Pinggy Logs ---"
+            cat pinggy.log
+            exit 1
+        fi
